@@ -178,4 +178,4 @@ Before changing the code, with or without a coding agent, read [AGENTS.md](AGENT
 
 ## License
 
-AGPL-3.0, see `LICENSE` and `NOTICE`.
+MIT, see `LICENSE` and `NOTICE`.
