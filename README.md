@@ -36,7 +36,7 @@ composer, PT/EN.*
 
 agende holds tokens that can post as people, so it is tested against what would hurt: acting on another account's posts, a delegation that outlives its owner's consent, and tokens or post text kept in clear. What is done today (2026-11-08):
 
-**Every pipeline.** GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml), plus the shared security stage from `open/gcn/ci-templates`, file `security.yml`). The test job runs on every pipeline; the security stage runs on every merge request and every push to `main`; the image is built and published only from `main`.
+**Every pipeline.** GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml), plus the shared security stage from `open/base/ci-templates`, file `security.yml`). The test job runs on every pipeline; the security stage runs on every merge request and every push to `main`; the image is built and published only from `main`.
 
 - Blocking (the pipeline fails and no image is published):
   - `go vet`, a `gofmt` check, and the full test suite against real PostgreSQL 17 and Redis 7.4 services (connected as the app's own role, so the grants in `schema.sql` are tested too);
