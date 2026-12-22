@@ -22,7 +22,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/v2"
 	"gitlab.gutocarvalho.net/open/bolha/agende/internal/relnotes"
 )
 
