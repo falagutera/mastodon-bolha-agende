@@ -126,6 +126,8 @@ agende holds tokens that can post as people, so it is tested against what would 
 
 4. `docker compose up -d`, and point your reverse proxy at `127.0.0.1:8080`. It must serve HTTPS, because the session cookie needs it, and accept uploads as large as `AGENDE_MAX_UPLOAD_MB`.
 
+For Prometheus, set `AGENDE_METRICS_LISTEN` (e.g. `:9090`): `/metrics` answers on that port only, with no token, so never publish it. In Kubernetes, use `/livez` for the startup and liveness probes and `/readyz` for readiness, and keep `terminationGracePeriodSeconds` at 120: a stop waits up to 100 seconds for what is being sent.
+
 ## Versions
 
 Versions look like `X.Y.Z-BUILD`. `X.Y.Z` is in the `VERSION` file and follows SemVer, and `BUILD` is the GitLab pipeline number. A local build shows `X.Y.Z-dev`. The page footer shows the version and links to the [container registry](https://gitlab.gutocarvalho.net/images/agende/container_registry).

@@ -52,6 +52,7 @@ To look at a rendered page, use a test: `b.do(http.MethodGet, "/queue", "", nil)
 | File | What |
 |---|---|
 | `main.go` | config from env (`loadConfig`), wiring, HTTP server timeouts, session sweep loop |
+| `ops.go`, `ops_test.go` | `/metrics`, `/livez`, `/readyz`, the stop and JSON logs (goweb `metrics`, `probe`, `logkit`; its decisions 0018, 0020): `/metrics` only on the AGENDE_METRICS_LISTEN listener, never on the app's port |
 | `server.go` | routes, guards (`page`, `action`, `fetchAction`, `sameSite`, `csrfOK`), CSP (`csp`, `securityHeaders`), compose/edit/cancel handlers |
 | `auth.go` | OAuth sign-in (state cookie, PKCE S256), token exchange and revocation |
 | `sessions.go` | Redis sessions (8 h), token refcount, the sweep that revokes expired tokens (retries for a week) |

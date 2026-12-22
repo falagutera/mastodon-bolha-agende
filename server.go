@@ -24,6 +24,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/yuin/goldmark/v2/parser"
 	"github.com/yuin/goldmark/v2/renderer/html"
+	"gitlab.gutocarvalho.net/open/base/goweb/probe"
 	"gitlab.gutocarvalho.net/open/bolha/agende/internal/relnotes"
 )
 
@@ -62,10 +63,12 @@ type server struct {
 
 	uploadMu  sync.Mutex
 	uploading map[string]bool
+
+	probes *probe.Probes // /livez, /readyz and the stop
 }
 
 func newServer(cfg config, tmpl *template.Template, api *mastodon, db *store, sess *sessions, rdb *redis.Client) *server {
-	return &server{cfg: cfg, tmpl: tmpl, api: api, db: db, sessions: sess, rdb: rdb, uploads: make(chan struct{}, 3), previews: make(chan struct{}, 4), uploading: map[string]bool{}}
+	return &server{probes: probe.New(), cfg: cfg, tmpl: tmpl, api: api, db: db, sessions: sess, rdb: rdb, uploads: make(chan struct{}, 3), previews: make(chan struct{}, 4), uploading: map[string]bool{}}
 }
 
 type authed func(http.ResponseWriter, *http.Request, session)
@@ -167,15 +170,8 @@ func (s *server) fetchAction(next authed) http.HandlerFunc {
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-		defer cancel()
-		if err := s.rdb.Ping(ctx).Err(); err != nil {
-			http.Error(w, "redis", http.StatusServiceUnavailable)
-			return
-		}
-		fmt.Fprintln(w, "ok")
-	})
+	s.probes.Register(mux)                       // /livez and /readyz
+	mux.Handle("GET /healthz", s.probes.Ready()) // the old name; it already looked at what the app needs
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprint(w, "User-agent: *\nDisallow: /\n")

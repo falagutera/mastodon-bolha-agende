@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"embed"
-	"errors"
 	"flag"
 	"fmt"
 	"html/template"
@@ -21,6 +20,9 @@ import (
 	_ "time/tzdata" // the runtime image has no zoneinfo
 
 	"github.com/redis/go-redis/v9"
+
+	"gitlab.gutocarvalho.net/open/base/goweb/logkit"
+	"gitlab.gutocarvalho.net/open/base/goweb/metrics"
 )
 
 //go:embed templates/*.html
@@ -58,6 +60,8 @@ type config struct {
 	delegationClientID     string
 	delegationClientSecret string
 	delegationKey          string
+
+	metrics metrics.Config // the /metrics listener; off when empty
 }
 
 func (c config) delegation() bool { return c.delegationKey != "" }
@@ -94,6 +98,10 @@ func loadConfig() (config, error) {
 		delegationClientID:     os.Getenv("AGENDE_DELEGATION_CLIENT_ID"),
 		delegationClientSecret: os.Getenv("AGENDE_DELEGATION_CLIENT_SECRET"),
 		delegationKey:          os.Getenv("AGENDE_DELEGATION_KEY"),
+	}
+	c.metrics.Listen = os.Getenv("AGENDE_METRICS_LISTEN")
+	if c.metrics.Check() != nil {
+		return c, fmt.Errorf("AGENDE_METRICS_LISTEN must be host:port or :port, got %q", c.metrics.Listen)
 	}
 	mb, err := strconv.Atoi(env("AGENDE_MAX_UPLOAD_MB", "100"))
 	if err != nil || mb < 1 {
@@ -150,38 +158,39 @@ func main() {
 		}
 		return
 	}
+	logkit.Init("agende", version) // one JSON object per line from here on
 	cfg, err := loadConfig()
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	ctx := context.Background()
 	auditBox, err := newBox(cfg.encryptionKey, "audit")
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	tokenBox, err := newBox(cfg.encryptionKey, "session-token")
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	db, err := openStore(ctx, cfg, auditBox)
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	if cfg.delegation() {
 		if db.delegationBox, err = newBox(cfg.delegationKey, "delegation-token"); err != nil {
-			log.Fatal(err)
+			logkit.Fatal(err)
 		}
 	}
 	if err := db.check(ctx); err != nil {
-		log.Fatalf("database: %v (was schema.sql applied?)", err)
+		logkit.Fatal(fmt.Errorf("database: %w (was schema.sql applied?)", err))
 	}
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.redisAddr, Password: cfg.redisPassword})
 	if err := rdb.Ping(ctx).Err(); err != nil {
-		log.Fatalf("redis: %v", err)
+		logkit.Fatal(fmt.Errorf("redis: %w", err))
 	}
 	tmpl, err := parseTemplates()
 	if err != nil {
-		log.Fatal(err)
+		logkit.Fatal(err)
 	}
 	api := &mastodon{
 		base:   cfg.instance,
@@ -195,9 +204,18 @@ func main() {
 		}
 	}()
 	log.Printf("agende %s listening on %s for %s (delegation %t)", version, cfg.listen, cfg.domain, cfg.delegation())
+	s.probes.Check("valkey", func(ctx context.Context) error { return rdb.Ping(ctx).Err() })
+	s.probes.Check("database", db.pool.Ping)
+	// A rollout must not cut a series in the middle: terminationGracePeriodSeconds covers it.
+	s.probes.Finish(drainTimeout)
+	m := s.newMetrics()
+	m.Health(health(map[string]func(context.Context) error{
+		"database": db.pool.Ping,
+		"valkey":   func(ctx context.Context) error { return rdb.Ping(ctx).Err() },
+	}))
 	srv := &http.Server{
 		Addr:              cfg.listen,
-		Handler:           s.routes(),
+		Handler:           m.HTTP(s.routes()),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       5 * time.Minute,
 		WriteTimeout:      15 * time.Minute,
@@ -205,21 +223,12 @@ func main() {
 	}
 	stop, cancel := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()
-	drained := make(chan struct{})
-	go func() {
-		defer close(drained)
-		<-stop.Done()
-		// A rollout must not cut a series in the middle.
-		done, cancel := context.WithTimeout(ctx, drainTimeout)
-		defer cancel()
-		if err := srv.Shutdown(done); err != nil {
-			log.Printf("shutdown: %v", err)
-		}
-	}()
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+	if err := m.Start(stop, cfg.metrics.Listen); err != nil {
+		logkit.Fatal(err)
 	}
-	<-drained
+	if err := s.probes.Serve(stop, srv); err != nil { // returns after the requests in flight end
+		logkit.Fatal(err)
+	}
 }
 
 func parseTemplates() (*template.Template, error) {

@@ -4,6 +4,14 @@ All notable changes to agende. Versions follow [SemVer](https://semver.org/); im
 published as `registry.gutocarvalho.net/images/agende:<version>-<build>`.
 
 
+## 0.6.0 — 2026-12-22
+
+- `/livez` and `/readyz`, for Kubernetes: the first says the process answers, the second that it can take requests (its database and Valkey answer and it is not stopping).
+- `/healthz` now looks at the database too, not only at Valkey.
+- On a stop or an update, the app first says it is leaving, so no new request reaches it; what is being sent still has up to 100 seconds to finish.
+- `/metrics` for Prometheus, on a port of its own: `AGENDE_METRICS_LISTEN` (e.g. `:9090`), off by default.
+- The log is one JSON object per line, plain text on a terminal.
+
 ## 0.5.0 — 2026-11-09
 
 - The bolha.io look: every page follows the shared stylesheet of the bolha apps, now in light and dark (it follows your system), with system fonts instead of the bundled web fonts.
