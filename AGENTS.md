@@ -30,7 +30,7 @@ the host:
 ```sh
 P=55601 R=55602   # any free ports
 docker run -d --name agende-pg-$P -p $P:5432 -e POSTGRES_PASSWORD=pg postgres:17-alpine &&
-  docker run -d --name agende-redis-$R -p $R:6379 redis:7.4-alpine &&
+  docker run -d --name agende-redis-$R -p $R:6379 valkey/valkey:9.1-alpine &&
   until docker exec agende-pg-$P pg_isready -U postgres -q; do sleep 1; done && sleep 2 &&
   docker exec agende-pg-$P psql -q -U postgres -c "CREATE ROLE agende LOGIN PASSWORD 'agende'" -c "CREATE DATABASE agende_test" &&
   docker exec -i agende-pg-$P psql -q -U postgres -d agende_test -v ON_ERROR_STOP=1 -f - < schema.sql &&
@@ -143,7 +143,7 @@ test that reads `/audit` sets `f.next` to something unique and puts `marker(t)` 
 
 ## Security checks
 
-CI runs vet, `gofmt -l`, the tests against PostgreSQL 17 and Redis 7.4, govulncheck and the shared scanners
+CI runs vet, `gofmt -l`, the tests against PostgreSQL 17 and Valkey 9.1, govulncheck and the shared scanners
 (gitleaks, gosec, semgrep, trivy, hadolint, shellcheck, yamllint, poutine). Before a release that
 touches sign-in, delegation, the audit log or templates, also review the change for authorization:
 which account the action runs as, and who can see the result. Scanners do not see that.

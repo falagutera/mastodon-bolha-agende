@@ -39,7 +39,7 @@ agende holds tokens that can post as people, so it is tested against what would 
 **Every pipeline.** GitLab CI ([`.gitlab-ci.yml`](.gitlab-ci.yml), plus the shared security stage from `open/base/ci-templates`, file `security.yml`). The test job runs on every pipeline; the security stage runs on every merge request and every push to `main`; the image is built and published only from `main`.
 
 - Blocking (the pipeline fails and no image is published):
-  - `go vet`, a `gofmt` check, and the full test suite against real PostgreSQL 17 and Redis 7.4 services (connected as the app's own role, so the grants in `schema.sql` are tested too);
+  - `go vet`, a `gofmt` check, and the full test suite against real PostgreSQL 17 and Valkey 9.1 services (connected as the app's own role, so the grants in `schema.sql` are tested too);
   - `govulncheck`: known vulnerabilities in Go code paths agende actually reaches (in the test job and in the security stage);
   - `gitleaks`: secrets committed to the repository;
   - `trivy`: critical vulnerabilities that have a fix, secrets and misconfigurations in the repository.
