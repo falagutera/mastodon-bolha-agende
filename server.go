@@ -22,7 +22,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/renderer/html"
 	"gitlab.gutocarvalho.net/open/bolha/agende/internal/relnotes"
 )
 
@@ -1452,7 +1453,7 @@ func (s *server) handlePreview(w http.ResponseWriter, r *http.Request, _ session
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := goldmark.Convert(body, w); err != nil {
+	if err := html.New().Render(w, body, parser.New().Parse(body)); err != nil {
 		log.Printf("preview: %v", err)
 	}
 }
